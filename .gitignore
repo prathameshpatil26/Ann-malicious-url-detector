@@ -1,0 +1,37 @@
+# Raw data (Kaggle malicious_phish.csv is not redistributable)
+data/raw/
+!data/raw/.gitkeep
+
+# Local feature-extraction cache (regenerable, ~8 MB)
+data/cache/
+
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.ipynb_checkpoints/
+
+# Virtual environments
+.venv/
+venv/
+env/
+
+# Model checkpoints (only the exported ONNX is committed)
+*.pt
+*.pth
+*.ckpt
+
+# tldextract offline cache
+.tld_set/
+
+# OS / editor
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+
+# Streamlit local secrets
+.streamlit/secrets.toml

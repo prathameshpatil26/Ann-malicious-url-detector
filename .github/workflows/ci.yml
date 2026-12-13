@@ -1,0 +1,56 @@
+name: CI
+
+on:
+  push:
+    branches: [main, master]
+  pull_request:
+    branches: [main, master]
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        python-version: ["3.11", "3.12"]
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Python ${{ matrix.python-version }}
+        uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+          cache: pip
+
+      # CPU-only torch keeps the CI runner image small and the job fast.
+      - name: Install CPU-only PyTorch
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install torch --index-url https://download.pytorch.org/whl/cpu
+
+      - name: Install dependencies
+        run: |
+          python -m pip install -r requirements-train.txt
+
+      - name: Verify runtime deps are torch-free
+        run: |
+          python - <<'PY'
+          runtime = {
+              l.split('#')[0].strip().lower()
+              for l in open('requirements.txt')
+              if l.strip() and not l.strip().startswith('-')
+          }
+          assert not any('torch' in p for p in runtime), runtime
+          print('requirements.txt is torch-free:', sorted(runtime))
+          PY
+
+      - name: Verify committed artifacts exist
+        run: |
+          test -f artifacts/url_ann.onnx
+          test -f artifacts/scaler_params.json
+          test -f artifacts/metrics_report.json
+          ls -l artifacts/
+
+      - name: Run tests
+        run: |
+          python -m pytest -q --maxfail=1 tests/

@@ -1,0 +1,248 @@
+{
+  "meta": {
+    "task": "Binary URL classification (0 = benign, 1 = malicious)",
+    "dataset": "Kaggle sid321axn/malicious-urls-dataset (malicious_phish.csv)",
+    "raw_rows": 651191,
+    "sample_size": 80000,
+    "split": {
+      "train": 56000,
+      "val": 12000,
+      "test": 12000
+    },
+    "split_ratio": "70 / 15 / 15 stratified",
+    "seed": 42,
+    "test_positive_rate": 0.33225,
+    "pos_weight": 2.009458,
+    "threshold_tuning_split": "validation (F1-maximising grid search)",
+    "scaler_fit_split": "train only",
+    "n_features": 24,
+    "feature_names": [
+      "url_length",
+      "hostname_length",
+      "path_length",
+      "query_length",
+      "digit_count",
+      "digit_ratio",
+      "letter_ratio",
+      "special_char_ratio",
+      "uppercase_ratio",
+      "dot_count",
+      "hyphen_count",
+      "underscore_count",
+      "slash_count",
+      "subdomain_depth",
+      "query_param_count",
+      "uses_https",
+      "has_port",
+      "url_shannon_entropy",
+      "hostname_shannon_entropy",
+      "path_shannon_entropy",
+      "has_ip_address",
+      "has_at_or_double_slash",
+      "suspicious_tld_flag",
+      "sensitive_keyword_count"
+    ],
+    "python": "3.12.7",
+    "onnx_end_to_end_latency_ms_per_url": 0.4173,
+    "latency_budget_ms_per_url": 15.0
+  },
+  "models": [
+    {
+      "model": "URLDetectorANN",
+      "accuracy": 0.948,
+      "precision": 0.929721,
+      "recall": 0.912466,
+      "f1_score": 0.921013,
+      "roc_auc": 0.987226,
+      "pr_auc": 0.980203,
+      "false_positive_rate": 0.034319,
+      "threshold": 0.695,
+      "latency_ms_per_url": 0.29046,
+      "confusion_matrix": [
+        [
+          7738,
+          275
+        ],
+        [
+          349,
+          3638
+        ]
+      ],
+      "onnx_max_abs_drift": 1.252e-06
+    },
+    {
+      "model": "UnregularizedANN",
+      "accuracy": 0.948,
+      "precision": 0.921534,
+      "recall": 0.921996,
+      "f1_score": 0.921765,
+      "roc_auc": 0.985932,
+      "pr_auc": 0.978407,
+      "false_positive_rate": 0.039062,
+      "threshold": 0.625,
+      "latency_ms_per_url": 0.144123,
+      "confusion_matrix": [
+        [
+          7700,
+          313
+        ],
+        [
+          311,
+          3676
+        ]
+      ]
+    },
+    {
+      "model": "LogisticRegression",
+      "accuracy": 0.86225,
+      "precision": 0.773815,
+      "recall": 0.827188,
+      "f1_score": 0.799612,
+      "roc_auc": 0.927522,
+      "pr_auc": 0.887965,
+      "false_positive_rate": 0.120305,
+      "threshold": 0.315,
+      "latency_ms_per_url": 0.069244,
+      "confusion_matrix": [
+        [
+          7049,
+          964
+        ],
+        [
+          689,
+          3298
+        ]
+      ]
+    },
+    {
+      "model": "RandomForestClassifier",
+      "accuracy": 0.95325,
+      "precision": 0.917194,
+      "recall": 0.94457,
+      "f1_score": 0.930681,
+      "roc_auc": 0.987982,
+      "pr_auc": 0.98032,
+      "false_positive_rate": 0.042431,
+      "threshold": 0.41,
+      "latency_ms_per_url": 36.279957,
+      "confusion_matrix": [
+        [
+          7673,
+          340
+        ],
+        [
+          221,
+          3766
+        ]
+      ]
+    }
+  ],
+  "ablation": [
+    {
+      "dropped_group": "lexical",
+      "features_dropped": [
+        "url_length",
+        "hostname_length",
+        "path_length",
+        "query_length",
+        "digit_count",
+        "digit_ratio",
+        "letter_ratio",
+        "special_char_ratio",
+        "uppercase_ratio"
+      ],
+      "n_features_dropped": 9,
+      "n_features_remaining": 15,
+      "accuracy": 0.903833,
+      "precision": 0.846079,
+      "recall": 0.868573,
+      "f1_score": 0.857178,
+      "roc_auc": 0.963884,
+      "pr_auc": 0.938597,
+      "false_positive_rate": 0.078622,
+      "threshold": 0.64,
+      "delta_f1": -0.063835,
+      "delta_roc_auc": -0.023342,
+      "best_epoch": 38,
+      "train_seconds": 50.02
+    },
+    {
+      "dropped_group": "structural",
+      "features_dropped": [
+        "dot_count",
+        "hyphen_count",
+        "underscore_count",
+        "slash_count",
+        "subdomain_depth",
+        "query_param_count",
+        "uses_https",
+        "has_port"
+      ],
+      "n_features_dropped": 8,
+      "n_features_remaining": 16,
+      "accuracy": 0.9285,
+      "precision": 0.922724,
+      "recall": 0.856534,
+      "f1_score": 0.888398,
+      "roc_auc": 0.974646,
+      "pr_auc": 0.96084,
+      "false_positive_rate": 0.035692,
+      "threshold": 0.65,
+      "delta_f1": -0.032615,
+      "delta_roc_auc": -0.01258,
+      "best_epoch": 40,
+      "train_seconds": 49.57
+    },
+    {
+      "dropped_group": "entropy",
+      "features_dropped": [
+        "url_shannon_entropy",
+        "hostname_shannon_entropy",
+        "path_shannon_entropy"
+      ],
+      "n_features_dropped": 3,
+      "n_features_remaining": 21,
+      "accuracy": 0.945583,
+      "precision": 0.919899,
+      "recall": 0.915977,
+      "f1_score": 0.917934,
+      "roc_auc": 0.986418,
+      "pr_auc": 0.97915,
+      "false_positive_rate": 0.039686,
+      "threshold": 0.645,
+      "delta_f1": -0.003079,
+      "delta_roc_auc": -0.000808,
+      "best_epoch": 39,
+      "train_seconds": 53.73
+    },
+    {
+      "dropped_group": "obfuscation",
+      "features_dropped": [
+        "has_ip_address",
+        "has_at_or_double_slash",
+        "suspicious_tld_flag",
+        "sensitive_keyword_count"
+      ],
+      "n_features_dropped": 4,
+      "n_features_remaining": 20,
+      "accuracy": 0.947,
+      "precision": 0.926879,
+      "recall": 0.912466,
+      "f1_score": 0.919616,
+      "roc_auc": 0.986508,
+      "pr_auc": 0.979736,
+      "false_positive_rate": 0.035817,
+      "threshold": 0.685,
+      "delta_f1": -0.001397,
+      "delta_roc_auc": -0.000718,
+      "best_epoch": 40,
+      "train_seconds": 49.44
+    }
+  ],
+  "figures": [
+    "reports/figures/training_curves.png",
+    "reports/figures/roc_pr_curves.png",
+    "reports/figures/confusion_matrix.png",
+    "reports/figures/ablation_study.png"
+  ]
+}
