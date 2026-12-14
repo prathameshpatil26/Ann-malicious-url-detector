@@ -145,7 +145,11 @@ def train_ann(
         model.eval()
         with torch.no_grad():
             val_logits = model(X_val_t)
-            val_loss = float(nn.functional.binary_cross_entropy_with_logits(val_logits, torch.from_numpy(y_val_np)))
+            # Same criterion as the training loss (class-weighted BCEWithLogitsLoss),
+            # so train_loss and val_loss are directly comparable. Dropout and
+            # BatchNorm are in eval() mode here, which is why the validation curve
+            # sits above the training curve rather than below it.
+            val_loss = float(criterion(val_logits, torch.from_numpy(y_val_np)))
             val_probs = torch.sigmoid(val_logits).numpy()
 
         val_pr = float(average_precision_score(y_val_np, val_probs))

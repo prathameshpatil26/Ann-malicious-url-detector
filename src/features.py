@@ -144,12 +144,15 @@ def _is_ip_like_host(host: str) -> bool:
 
     # Single-token decimal or hex form: 2130706433 / 0xC0A80101
     if "." not in candidate:
+        if not (_DIGIT_PART_RE.match(candidate) or _HEX_PART_RE.match(candidate)):
+            return False
         try:
             value = int(candidate, 16) if _HEX_PART_RE.match(candidate) else int(candidate, 10)
         except ValueError:
             return False
-        return _DIGIT_PART_RE.match(candidate) is not None or _HEX_PART_RE.match(candidate) is not None \
-            and 0 <= value <= 0xFFFFFFFF
+        # A 32-bit IPv4 value must fit in four octets; longer digit strings are
+        # ordinary numeric hostnames, not decimal IP literals.
+        return 0 <= value <= 0xFFFFFFFF
 
     # Dotted form where each label is decimal, octal or hex.
     parts = candidate.split(".")
@@ -213,7 +216,13 @@ def extract_features(url: str) -> dict[str, float]:
 
     hostname = _host_without_port(netloc).lower()
     uses_https = 1.0 if scheme == "https" else 0.0
-    has_port = 1.0 if (":" in netloc.rpartition("@")[2] and not hostname.startswith("[")) or parts.port else 0.0
+    # urlsplit().port raises ValueError for a non-numeric port, which would
+    # crash the whole extractor on hostile input. Read it defensively instead.
+    try:
+        port = parts.port
+    except ValueError:
+        port = None
+    has_port = 1.0 if (":" in netloc.rpartition("@")[2] and not hostname.startswith("[")) or port else 0.0
 
     # --- structural / domain -------------------------------------------------
     extracted = _TLD_EXTRACT(hostname) if hostname else None

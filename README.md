@@ -4,15 +4,13 @@
 > **Benign (0)** or **Malicious (1)** from **static lexical features only**, with a **Soft Computing fuzzy risk
 > tier** layer and per-URL feature attribution.
 
-[![CI](https://github.com/YOUR_USERNAME/ann-malicious-url-detector/actions/workflows/ci.yml/badge.svg)](https://github.com/YOUR_USERNAME/ann-malicious-url-detector/actions/workflows/ci.yml)
+[![CI](https://github.com/prathameshpatil26/URl_checker/actions/workflows/ci.yml/badge.svg)](https://github.com/prathameshpatil26/URl_checker/actions/workflows/ci.yml)
 [![Python 3.11+](https://img.shields.io/badge/python-3.11%20%7C%203.12-blue.svg)](https://www.python.org/downloads/)
 [![ONNX opset 17](https://img.shields.io/badge/ONNX-opset%2017-brightgreen)](https://onnx.ai/)
 [![Model size](https://img.shields.io/badge/model-59.4%20KB-orange)](artifacts/url_ann.onnx)
-[![Inference latency](https://img.shields.io/badge/latency-0.42%20ms%2FURL-success)](#benchmarks)
-[![Tests](https://img.shields.io/badge/tests-79%20passed-blueviolet)](tests/)
-[![Live demo](https://img.shields.io/badge/%F0%9F%A4%97%20Live%20Demo-Streamlit%20Cloud-red)](#live-demo)
-
-**🔗 Live Demo:** `https://YOUR-USERNAME-ann-malicious-url-detector.streamlit.app/` *(replace after deploying — see [Deployment](#deployment))*
+[![Inference latency](https://img.shields.io/badge/latency-0.39%20ms%2FURL-success)](#4-benchmarks)
+[![Tests](https://img.shields.io/badge/tests-81%20passed-blueviolet)](tests/)
+[![Live demo](https://img.shields.io/badge/%F0%9F%A4%97%20Live%20Demo-Streamlit%20Cloud-red)](#9-streamlit-demo)
 
 ---
 
@@ -27,8 +25,8 @@ This project asks whether a compact ANN can reach production-usable detection qu
 string itself**. The answer, on the Kaggle *Malicious URLs Dataset*, is yes:
 
 - **ROC-AUC 0.9872 / F1 0.9210** on an untouched 15% test split
-- **0.42 ms per URL** end-to-end (extract → standardize → ONNX → fuzzy tier), against a 15 ms budget
-- a **59.4 KB** ONNX model — roughly **125× faster** than the Random Forest baseline at comparable accuracy
+- **0.39 ms per URL** end-to-end (extract → standardize → ONNX → fuzzy tier), against a 15 ms budget
+- a **59.4 KB** ONNX model — roughly **144× faster** than the Random Forest baseline at comparable accuracy
 
 ### Non-negotiable constraints honoured here
 
@@ -81,7 +79,7 @@ string itself**. The answer, on the Kaggle *Malicious URLs Dataset*, is yes:
 **Task:** binary classification — `benign → 0`, `{phishing, defacement, malware} → 1`.
 **Dataset:** Kaggle [`sid321axn/malicious-urls-dataset`](https://www.kaggle.com/datasets/sid321axn/malicious-urls-dataset),
 651,191 URLs → 641,118 after cleaning/dedup → stratified subsample of **80,000** (seed `42`).
-**Split:** 70/15/15 stratified = **56,000 train / 12,000 val / 12,000 test**; test positive rate 0.3323.
+**Split:** 70/15/15 stratified = **56,000 train / 12,000 val / 12,000 test**; test positive rate 0.33225.
 
 ### Training configuration
 
@@ -137,18 +135,18 @@ threshold was tuned on the **validation** split only. Source of truth: [`artifac
 
 | Model | Accuracy | Precision | Recall | F1 | ROC-AUC | PR-AUC | FPR | Threshold | ms/URL |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
-| **URLDetectorANN** *(this project)* | 0.9480 | 0.9297 | 0.9125 | **0.9210** | **0.9872** | 0.9802 | **0.0343** | 0.695 | **0.290** |
-| UnregularizedANN *(no BatchNorm/Dropout)* | 0.9480 | 0.9215 | 0.9220 | 0.9218 | 0.9859 | 0.9784 | 0.0391 | 0.625 | 0.144 |
-| RandomForestClassifier *(300 trees)* | **0.9533** | 0.9172 | **0.9446** | **0.9307** | **0.9880** | **0.9803** | 0.0424 | 0.410 | 36.280 |
-| LogisticRegression *(C=1.0)* | 0.8623 | 0.7738 | 0.8272 | 0.7996 | 0.9275 | 0.8880 | 0.1203 | 0.315 | 0.069 |
+| **URLDetectorANN** *(this project)* | 0.9480 | 0.9297 | 0.9125 | **0.9210** | **0.9872** | 0.9802 | **0.0343** | 0.695 | **0.385** |
+| UnregularizedANN *(no BatchNorm/Dropout)* | 0.9480 | 0.9215 | 0.9220 | 0.9218 | 0.9859 | 0.9784 | 0.0391 | 0.625 | 0.264 |
+| RandomForestClassifier *(300 trees)* | **0.9533** | 0.9172 | **0.9446** | **0.9307** | **0.9880** | **0.9803** | 0.0424 | 0.410 | 43.334 |
+| LogisticRegression *(C=1.0)* | 0.8623 | 0.7738 | 0.8272 | 0.7996 | 0.9275 | 0.8880 | 0.1203 | 0.315 | 0.076 |
 
 **Reading these numbers honestly**
 
 - The **ANN beats the unregularized ANN baseline** on every ranking metric (ROC-AUC +0.0013, PR-AUC +0.0018) and
   on FPR (0.0343 vs 0.0391), which is the metric that matters most for a URL filter — BatchNorm + Dropout buy
   better calibration, not just a better train loss.
-- **Random Forest edges out the ANN** on F1 (+0.0097) and ROC-AUC (+0.0008) but costs **36.28 ms/URL vs 0.29 ms** —
-  a **125× latency penalty** for a fraction of a point of F1. At batch scale, or inside a browser proxy, the ANN is
+- **Random Forest edges out the ANN** on F1 (+0.0097) and ROC-AUC (+0.0008) but costs **43.33 ms/URL vs 0.385 ms** —
+  a **112× latency penalty** for a fraction of a point of F1. At batch scale, or inside a browser proxy, the ANN is
   the defensible engineering choice; this trade-off is the real result of the baseline comparison.
 - **Logistic Regression is clearly weaker** (F1 0.80), confirming the decision boundary is non-linear and that the
   added MLP depth is earning its keep.
@@ -200,7 +198,7 @@ A `(1 + 24, 24)` matrix — the original vector plus 24 single-feature-occluded 
 ONNX pass**, giving `Δpᵢ = p(x) − p(x⁽⁻ⁱ⁾)`. `Δp > 0` means feature *i* was pushing the verdict toward
 **Malicious**; `Δp < 0` means toward **Benign**. The top 6 of each are returned.
 
-**Measured end-to-end latency: 0.42 ms/URL median** including feature extraction, standardization, the 25-row
+**Measured end-to-end latency: 0.39 ms/URL median** including feature extraction, standardization, the 25-row
 batched inference pass, fuzzy mapping and attribution — versus the 15 ms budget.
 
 ---
@@ -241,8 +239,9 @@ Do not deploy this model as a general-purpose browser filter without addressing 
 ## 7. Repository Layout
 
 ```text
-ann-malicious-url-detector/
+URl_checker/
 ├── .github/workflows/ci.yml       # pytest on 3.11 + 3.12, torch-free-dep & artifact gates
+├── .streamlit/config.toml         # light paper-theme & Streamlit server defaults
 ├── data/
 │   ├── raw/                       # gitignored — put malicious_phish.csv here
 │   └── sample_urls.csv            # 50 URLs (25 corpus-style benign + 25 synthetic malicious)
@@ -258,18 +257,21 @@ ann-malicious-url-detector/
 │   ├── scaler_params.json         # mean, std, feature_names, optimal_threshold, model config
 │   ├── metrics_report.json        # ANN vs baselines + ablation + meta
 │   └── training_history.json      # per-epoch loss / PR-AUC / ROC-AUC / LR
-├── reports/figures/
-│   ├── training_curves.png        # train vs val loss, val PR-AUC/ROC-AUC, LR schedule
-│   ├── roc_pr_curves.png          # all four models
-│   ├── confusion_matrix.png       # counts + row-normalised
-│   └── ablation_study.png         # ΔF1 and ΔROC-AUC per dropped group
+├── reports/
+│   └── figures/
+│       ├── training_curves.png    # train vs val loss, val PR-AUC/ROC-AUC, LR schedule
+│       ├── roc_pr_curves.png      # all four models
+│       ├── confusion_matrix.png   # counts + row-normalised
+│       └── ablation_study.png     # ΔF1 and ΔROC-AUC per dropped group
 ├── tests/
 │   ├── test_features.py           # 52 edge-case tests
-│   └── test_inference.py          # PyTorch↔ONNX parity, fuzzy layer, artifact gates
+│   ├── test_inference.py          # PyTorch↔ONNX parity, fuzzy layer, artifact gates
+│   └── test_app_runtime.py        # app.py runs on requirements.txt alone (AppTest)
 ├── app.py                         # Streamlit demo (3 tabs, no torch)
 ├── conftest.py                    # makes `src.*` importable under pytest
 ├── requirements.txt               # runtime ONLY — torch-free by design
 ├── requirements-train.txt         # adds torch, scikit-learn, matplotlib, seaborn, pytest, onnx
+├── LICENSE
 ├── .gitignore
 └── README.md
 ```
@@ -279,8 +281,8 @@ ann-malicious-url-detector/
 ## 8. Local Setup
 
 ```bash
-git clone https://github.com/YOUR_USERNAME/ann-malicious-url-detector.git
-cd ann-malicious-url-detector
+git clone https://github.com/prathameshpatil26/URl_checker.git
+cd URl_checker
 python -m venv .venv && source .venv/Scripts/activate   # Windows Git Bash
 pip install -r requirements-train.txt
 ```
@@ -329,7 +331,7 @@ so it fits Streamlit Community Cloud's ~1 GB RAM limit. CI asserts this on every
 
 **Verified behaviour of the bundled demo file.** The 50 URLs in `data/sample_urls.csv` score
 **ROC-AUC 1.0000**, with **25/25** synthetic malicious URLs correctly flagged and **23/25** benign URLs correctly
-cleared at threshold 0.695 (batch wall clock 9.0 ms, 0.180 ms/URL). Its benign rows are real URLs drawn from the
+cleared at threshold 0.695 (batch wall clock 3.8 ms, 0.077 ms/URL). Its benign rows are real URLs drawn from the
 training corpus and are deliberately **scheme-less with long paths** — that is how benign traffic appears in this
 dataset, and it is the honest way to demo the shipped model. The two benign false positives are URLs containing
 brand keywords (e.g. `privatbank.ua/.../ekvajring-skb/gtm.start`, where `sensitive_keyword_count` fires on `bank`).
@@ -337,21 +339,7 @@ See [section 6](#6-️-known-limitation-distribution-shift-on-modern-https-urls)
 
 ---
 
-## 10. Deployment
-
-1. Push this repository to GitHub.
-2. Go to [`share.streamlit.io`](https://share.streamlit.io) → **New app**.
-3. Set **Repository**, **Branch** `main`, **Main file path** `app.py`.
-4. Streamlit auto-detects `requirements.txt` (the torch-free runtime set) and installs it.
-5. Deploy, wait for the build, then replace the two `YOUR_USERNAME` placeholders and the Live Demo link above with
-   the real URL.
-
-The ONNX model, scaler parameters, metrics report and all four figures are committed, so the deployed app needs no
-training step and no dataset download.
-
----
-
-## 11. Reproducibility
+## 10. Reproducibility
 
 Fixed seed **42** across Python, NumPy and PyTorch (CPU + CUDA), `cudnn.deterministic = True`, a seeded DataLoader
 generator, and deterministic sklearn estimators (`random_state=42`). The feature cache at `data/cache/features.npz`
@@ -360,7 +348,7 @@ is keyed on the exact URL list, so reruns are bit-identical. PyTorch→ONNX drif
 
 ---
 
-## 12. Academic Context
+## 11. Academic Context
 
 This is an MTech **Soft Computing** mini-project. The Soft Computing elements are the ANN as the learning engine and
 the **fuzzy inference layer** that converts a crisp calibrated probability into overlapping linguistic risk tiers

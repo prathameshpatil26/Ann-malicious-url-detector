@@ -170,7 +170,10 @@ def test_onnx_reproduces_reported_test_split_roc_auc():
     mean = np.asarray(params["mean"], dtype=np.float64)
     std = np.where(np.asarray(params["std"], dtype=np.float64) < 1e-12, 1.0, np.asarray(params["std"]))
 
-    from src.dataset import build_splits
+    from src.dataset import DEFAULT_DATA_PATH, build_splits
+
+    if not DEFAULT_DATA_PATH.exists():
+        pytest.skip("raw dataset not present (gitignored); download malicious_phish.csv to run")
 
     bundle = build_splits(verbose=False)
     X_test = bundle.X_test[:2000]

@@ -39,6 +39,18 @@ PRESETS = {
 
 TIER_EMOJI = {"Safe": "🟢", "Guarded": "🟡", "Suspicious": "🟠", "Critical": "🔴"}
 
+# Three-colour identity: warm paper, deep ink, one green accent. The alert
+# colour is the single semantic contrast (malicious); the tier colours stay
+# reserved for the fuzzy bands.
+INK = "#16222E"
+MUTED = "#5A6A78"
+PAPER = "#F6F3EC"
+CARD = "#FFFDF8"
+ACCENT = "#2F6B5E"
+ALERT = "#A8452F"
+
+TIER_COLORS = {"Safe": ACCENT, "Guarded": "#C9A227", "Suspicious": "#C07A2C", "Critical": ALERT}
+
 
 # ---------------------------------------------------------------------------
 # Cached model loading
@@ -65,55 +77,80 @@ def get_report() -> dict:
 # ---------------------------------------------------------------------------
 
 
-def risk_gauge(probability: float, tier: str, risk_index: float) -> go.Figure:
-    """Plotly gauge showing the defuzzified soft-computing risk index."""
+def delta_background(value: float) -> str:
+    # Styler.background_gradient needs matplotlib, which is not a runtime
+    # dependency; thresholded CSS keeps the ablation table coloured without it.
+    if value <= -0.05:
+        return "background-color: #f5b7b1"
+    if value <= -0.01:
+        return "background-color: #fad7a0"
+    return "background-color: #a9dfbf"
+
+
+def risk_gauge(probability: float, tier: str, risk_index: float, threshold: float) -> go.Figure:
+    """Plotly gauge showing the defuzzified soft-computing risk index.
+
+    The gauge axis, the tier bands and the threshold marker all live on the same
+    0-100 scale, so the four coloured bands fill the arc instead of collapsing
+    into a sliver near 0.
+    """
     boundaries = (0.25, 0.50, 0.80)
-    colors = ["#2ecc71", "#f1c40f", "#e67e22", "#e74c3c"]
-    starts = (0.0,) + boundaries
+    colors = [TIER_COLORS[tier] for tier in FUZZY_TIERS]
+    edges = (0.0, *boundaries, 1.0)
     steps = [
-        {"range": [starts[i], boundaries[i] if i < 3 else 1.0], "color": colors[i]}
+        {"range": [edges[i] * 100, edges[i + 1] * 100], "color": colors[i]}
         for i in range(4)
     ]
     figure = go.Figure(
         go.Indicator(
             mode="gauge+number",
             value=risk_index * 100,
-            number={"suffix": " / 100", "font": {"size": 34}},
-            title={"text": f"Fuzzy risk index &nbsp;|&nbsp; tier: <b>{tier}</b>", "font": {"size": 16}},
+            number={"suffix": " / 100", "font": {"size": 34, "color": INK}},
+            title={"text": f"Fuzzy risk index &nbsp;|&nbsp; tier: <b>{tier}</b>",
+                   "font": {"size": 16, "color": INK}},
             gauge={
-                "axis": {"range": [0, 100], "tickwidth": 1},
-                "bar": {"color": "#2c3e50", "thickness": 0.28},
+                "axis": {"range": [0, 100], "tickwidth": 1, "tickcolor": MUTED},
+                "bar": {"color": INK, "thickness": 0.28},
                 "steps": steps,
                 "threshold": {
                     "line": {"color": "black", "width": 3},
                     "thickness": 0.8,
-                    "value": probability * 100,
+                    "value": threshold * 100,
                 },
             },
         )
     )
-    figure.update_layout(height=290, margin=dict(l=25, r=25, t=55, b=10))
+    figure.update_layout(
+        height=290,
+        margin=dict(l=25, r=25, t=55, b=10),
+        paper_bgcolor="rgba(0,0,0,0)",
+        font=dict(family="Segoe UI, Inter, sans-serif", color=INK),
+    )
     return figure
 
 
 def membership_bars(memberships: dict[str, float]) -> go.Figure:
     """Fuzzy membership degrees across the four risk tiers."""
-    colors = {"Safe": "#2ecc71", "Guarded": "#f1c40f", "Suspicious": "#e67e22", "Critical": "#e74c3c"}
     figure = go.Figure(
         go.Bar(
             x=list(memberships.values()),
             y=list(memberships.keys()),
             orientation="h",
-            marker_color=[colors.get(k, "#95a5a6") for k in memberships],
+            marker_color=[TIER_COLORS.get(k, MUTED) for k in memberships],
             text=[f"{v:.3f}" for v in memberships.values()],
             textposition="outside",
+            cliponaxis=False,
         )
     )
     figure.update_layout(
         height=230,
-        margin=dict(l=10, r=20, t=30, b=10),
-        title="Fuzzy membership degrees (Ruspini partition, sums to 1)",
-        xaxis=dict(range=[0, 1.15], title="membership μ"),
+        margin=dict(l=10, r=35, t=30, b=10),
+        title=dict(text="Fuzzy membership degrees (Ruspini partition, sums to 1)",
+                   font=dict(size=14, color=INK)),
+        paper_bgcolor="rgba(0,0,0,0)",
+        plot_bgcolor="rgba(0,0,0,0)",
+        font=dict(family="Segoe UI, Inter, sans-serif", color=INK),
+        xaxis=dict(range=[0, 1.18], title="membership μ", gridcolor="rgba(22,34,46,0.08)"),
         yaxis=dict(autorange="reversed"),
     )
     return figure
@@ -123,27 +160,48 @@ def attribution_chart(attributions: list, title: str, color: str) -> go.Figure:
     """Horizontal bar chart of occlusion attributions Δp."""
     if not attributions:
         figure = go.Figure()
-        figure.update_layout(title=title, height=260, margin=dict(l=10, r=10, t=40, b=10))
+        figure.update_layout(title=dict(text=title, font=dict(size=14, color=INK)), height=260,
+                             margin=dict(l=10, r=10, t=40, b=10), paper_bgcolor="rgba(0,0,0,0)")
         figure.add_annotation(text="no contributing features", showarrow=False)
         return figure
 
     labels = [a.feature for a in attributions][::-1]
     values = [a.delta for a in attributions][::-1]
+    # 25% headroom on both ends of the axis so the outside text labels of the
+    # longest bar are never clipped at the plot border. A minimum span of 0.01
+    # keeps negligible attributions from collapsing the axis into micro-units.
+    span = max((abs(v) for v in values), default=0.0) or 1.0
+    padding = max(0.25 * span, 0.01)
+
+    def label(value: float) -> str:
+        return f"{value:+.4f}" if abs(value) >= 5e-4 else f"{value:+.2e}"
+
     figure = go.Figure(
         go.Bar(
             x=values,
             y=labels,
             orientation="h",
             marker_color=color,
-            text=[f"{v:+.4f}" for v in values],
+            text=[label(v) for v in values],
             textposition="outside",
+            cliponaxis=False,
         )
     )
     figure.update_layout(
-        title=title,
+        title=dict(text=title, font=dict(size=14, color=INK)),
         height=280,
-        margin=dict(l=10, r=60, t=45, b=10),
-        xaxis=dict(title="Δp = p(x) − p(x⁽⁻ⁱ⁾)", zeroline=True, zerolinewidth=2),
+        margin=dict(l=10, r=95, t=45, b=10),
+        paper_bgcolor="rgba(0,0,0,0)",
+        plot_bgcolor="rgba(0,0,0,0)",
+        font=dict(family="Segoe UI, Inter, sans-serif", color=INK),
+        xaxis=dict(
+            title="Δp = p(x) − p(x⁽⁻ⁱ⁾)",
+            zeroline=True,
+            zerolinewidth=2,
+            gridcolor="rgba(22,34,46,0.08)",
+            range=[min(values + [0.0]) - padding, max(values + [0.0]) + padding],
+        ),
+        yaxis=dict(automargin=True),
     )
     return figure
 
@@ -159,10 +217,90 @@ st.set_page_config(
     initial_sidebar_state="expanded",
 )
 
-st.title("🛡️ ANN-Based Detection of Malicious URLs")
-st.caption(
-    "Static lexical feature extraction only — **zero DNS, WHOIS or HTTP calls**. "
-    "24 features → PyTorch MLP (24‑128‑64‑32‑1) → ONNX Runtime → Soft Computing fuzzy risk tier."
+st.markdown(
+    f"""
+    <style>
+      :root {{ --ink:{INK}; --muted:{MUTED}; --paper:{PAPER}; --card:{CARD}; --accent:{ACCENT}; }}
+      .stApp {{
+        background-color: var(--paper);
+        background-image:
+          repeating-linear-gradient(135deg, rgba(22,34,46,0.030) 0 1px, transparent 1px 9px),
+          radial-gradient(circle at 8% -10%, rgba(47,107,94,0.13), transparent 52%),
+          radial-gradient(circle at 92% 4%, rgba(168,69,47,0.07), transparent 46%);
+        color: var(--ink);
+      }}
+      [data-testid="stHeader"] {{ background: transparent; }}
+      /* Text colour is forced here as well as in .streamlit/config.toml, so a
+         dark browser or OS theme can never leave light text on the paper. */
+      [data-testid="stMarkdownContainer"] :where(p, li, h1, h2, h3, h4, strong, em),
+      [data-testid="stWidgetLabel"] p,
+      [data-testid="stCaptionContainer"],
+      [data-testid="stExpander"] summary,
+      [data-testid="stSidebar"] h2, [data-testid="stSidebar"] h3 {{ color: var(--ink); }}
+      [data-testid="stCaptionContainer"] p {{ color: var(--muted); }}
+      /* No deploy affordance and no chrome: the demo is a finished artifact. */
+      [data-testid="stAppDeployButton"], [data-testid="stToolbar"], [data-testid="stStatusWidget"],
+      [data-testid="stDecoration"], #MainMenu, footer {{ display: none !important; }}
+      html, body, [data-testid="stAppViewContainer"] p, li, label, span, div {{
+        font-family: "Segoe UI", Inter, system-ui, sans-serif;
+      }}
+      .masthead {{
+        border-left: 4px solid var(--accent);
+        background: var(--card);
+        border-radius: 4px;
+        padding: 20px 26px 18px 24px;
+        margin: 4px 0 18px 0;
+        box-shadow: 0 1px 0 rgba(22,34,46,0.06);
+      }}
+      .masthead h1 {{
+        font-family: Georgia, "Times New Roman", serif; font-size: 2.05rem; line-height: 1.2;
+        color: var(--ink); margin: 0 0 8px 0; font-weight: 600; letter-spacing: -0.01em;
+      }}
+      .masthead p {{ color: var(--muted); margin: 0; font-size: 0.94rem; line-height: 1.55; }}
+      .masthead b {{ color: var(--ink); font-weight: 600; }}
+      h2, h3 {{ font-family: Georgia, "Times New Roman", serif; color: var(--ink); letter-spacing: -0.005em; }}
+      [data-testid="stSidebar"] {{ background: var(--card); border-right: 1px solid rgba(22,34,46,0.10); }}
+      [data-testid="stSidebar"] h2, [data-testid="stSidebar"] h3 {{ font-size: 1rem; }}
+      [data-testid="stMetric"] {{
+        background: var(--card); border: 1px solid rgba(22,34,46,0.10); border-radius: 6px;
+        padding: 10px 14px; box-shadow: none;
+      }}
+      [data-testid="stMetricValue"] {{ color: var(--ink); font-size: 1.35rem; font-weight: 600; }}
+      [data-testid="stMetricLabel"] {{ color: var(--muted); font-size: 0.78rem; letter-spacing: 0.02em; }}
+      .stButton > button, .stDownloadButton > button {{
+        border-radius: 4px; border: 1px solid rgba(22,34,46,0.20); background: var(--card);
+        color: var(--ink); font-weight: 500; transition: none;
+      }}
+      .stButton > button:hover, .stDownloadButton > button:hover {{
+        border-color: var(--accent); color: var(--accent);
+      }}
+      .stButton > button[kind="primary"],
+      .stDownloadButton > button[kind="primary"] {{
+        background: var(--accent); border-color: var(--accent);
+      }}
+      /* Streamlit colours the label with its own rule, so force the light ink. */
+      .stButton > button[kind="primary"] :where(p, div, span, svg),
+      .stDownloadButton > button[kind="primary"] :where(p, div, span, svg) {{ color: {CARD} !important; fill: {CARD} !important; }}
+      .stButton > button[kind="primary"]:hover {{ background: #275A4F; border-color: #275A4F; }}
+      .stTabs [data-baseweb="tab-list"] {{ gap: 0.4rem; border-bottom: 1px solid rgba(22,34,46,0.12); }}
+      .stTabs [data-baseweb="tab"] {{
+        background: transparent; color: var(--muted); padding: 8px 14px; font-weight: 500;
+      }}
+      .stTabs [aria-selected="true"] {{
+        color: var(--accent); border-bottom: 2px solid var(--accent); font-weight: 600;
+      }}
+      [data-testid="stDataFrame"], [data-testid="stFileUploaderDropzone"] {{
+        border: 1px solid rgba(22,34,46,0.12) !important; border-radius: 4px;
+      }}
+      hr {{ border-color: rgba(22,34,46,0.12); }}
+    </style>
+    <div class="masthead">
+      <h1>ANN-Based Detection of Malicious URLs</h1>
+      <p>Static lexical analysis only &mdash; <b>zero DNS, WHOIS or HTTP calls</b>. 24 features &rarr; PyTorch MLP
+      (24-128-64-32-1) &rarr; ONNX Runtime &rarr; fuzzy risk tier.</p>
+    </div>
+    """,
+    unsafe_allow_html=True,
 )
 
 scorer = get_scorer()
@@ -176,7 +314,12 @@ with st.sidebar:
     st.divider()
     st.subheader("Fuzzy risk tiers")
     for tier, bounds in zip(FUZZY_TIERS, ["0.00 – 0.25", "0.25 – 0.50", "0.50 – 0.80", "0.80 – 1.00"]):
-        st.markdown(f"{TIER_EMOJI[tier]} **{tier}** &nbsp; `p ∈ {bounds}`")
+        st.markdown(
+            f"<span style='display:inline-block;width:9px;height:9px;border-radius:50%;"
+            f"background:{TIER_COLORS[tier]};margin-right:8px;'></span>"
+            f"**{tier}** &nbsp; `p ∈ {bounds}`",
+            unsafe_allow_html=True,
+        )
     st.divider()
     st.subheader("Feature groups")
     for group, names in FEATURE_GROUPS.items():
@@ -193,30 +336,40 @@ tab_scan, tab_batch, tab_bench = st.tabs(
 with tab_scan:
     st.subheader("Scan a single URL")
 
-    st.markdown("**One-click presets**")
+    if "url_input" not in st.session_state:
+        st.session_state.url_input = PRESETS["Benign"]
+
+    def apply_preset(preset_url: str) -> None:
+        """on_click callback: runs before the widget is rebuilt, so writing the
+        widget key here is allowed and the input box shows the preset URL."""
+        st.session_state.url_input = preset_url
+        st.session_state.run_scan = True
+
+    st.markdown("**One-click presets** — each button loads its URL and scores it immediately")
     preset_columns = st.columns(len(PRESETS))
-    if "scan_url" not in st.session_state:
-        st.session_state.scan_url = PRESETS["Benign"]
     for column, (label, url) in zip(preset_columns, PRESETS.items()):
-        if column.button(label, width="stretch"):
-            st.session_state.scan_url = url
+        column.button(
+            label,
+            width="stretch",
+            key=f"preset_{label}",
+            on_click=apply_preset,
+            args=(url,),
+        )
 
     url = st.text_input(
         "URL",
-        value=st.session_state.scan_url,
         key="url_input",
         placeholder="https://example.com/path?query=1",
         help="Paste any URL. It is analysed purely as a string — nothing is ever fetched.",
     )
-    st.session_state.scan_url = url
 
-    if st.button("🔎 Analyse URL", type="primary"):
+    if st.button("Analyse URL", type="primary"):
         st.session_state.run_scan = True
 
     if url.strip() and st.session_state.get("run_scan"):
         result = scorer.scan(url)
         verdict = "MALICIOUS" if result.is_malicious else "BENIGN"
-        badge_color = "#e74c3c" if result.is_malicious else "#2ecc71"
+        badge_color = ALERT if result.is_malicious else ACCENT
 
         st.markdown(
             f"""
@@ -236,7 +389,10 @@ with tab_scan:
 
         gauge_column, membership_column = st.columns([3, 2])
         with gauge_column:
-            st.plotly_chart(risk_gauge(result.probability, result.tier, result.risk_index), width="stretch")
+            st.plotly_chart(
+                risk_gauge(result.probability, result.tier, result.risk_index, result.threshold),
+                width="stretch",
+            )
         with membership_column:
             st.plotly_chart(membership_bars(result.memberships), width="stretch")
 
@@ -248,12 +404,12 @@ with tab_scan:
         malicious_column, benign_column = st.columns(2)
         with malicious_column:
             st.plotly_chart(
-                attribution_chart(result.toward_malicious, "Pushing toward MALICIOUS", "#e74c3c"),
+                attribution_chart(result.toward_malicious, "Pushing toward MALICIOUS", ALERT),
                 width="stretch",
             )
         with benign_column:
             st.plotly_chart(
-                attribution_chart(result.toward_benign, "Pushing toward BENIGN", "#2ecc71"),
+                attribution_chart(result.toward_benign, "Pushing toward BENIGN", ACCENT),
                 width="stretch",
             )
 
@@ -276,6 +432,14 @@ with tab_scan:
 with tab_batch:
     st.subheader("Batch CSV scanner")
     st.caption(f"Upload a CSV with a `url` column (max {MAX_BATCH_ROWS} rows). Inference is fully vectorised.")
+    st.caption(
+        "**How to read the table:** `prediction` uses the validation-tuned decision threshold "
+        f"**{scorer.threshold:.3f}** on P(malicious) and therefore gives the binary verdict. "
+        "`fuzzy_tier` is a separate soft-computing partition of the raw probability "
+        "(Safe < 0.25, Guarded 0.25–0.50, Suspicious 0.50–0.80, Critical ≥ 0.80). A row with "
+        "p ≈ 0.55 is therefore *benign* under the tuned cutoff but *Suspicious* in fuzzy terms — "
+        "that is the intended, information-rich behaviour, not a mismatch."
+    )
 
     uploaded = st.file_uploader("Choose a CSV file", type=["csv"])
     use_sample = st.checkbox("Use the bundled 50-URL demo file (data/sample_urls.csv)") if SAMPLE_CSV.exists() else False
@@ -297,7 +461,7 @@ with tab_batch:
 
         st.info(f"Scoring {len(frame):,} URLs (capped at {MAX_BATCH_ROWS}).")
 
-        if st.button("⚡ Run batch inference", type="primary"):
+        if st.button("Run batch inference", type="primary"):
             with st.spinner("Running vectorised ONNX inference..."):
                 import time
 
@@ -310,7 +474,7 @@ with tab_batch:
             scored["p_malicious"] = np.round(probabilities, 6)
             scored["prediction"] = np.where(probabilities >= scorer.threshold, "malicious", "benign")
             scored["fuzzy_tier"] = [r.tier for r in risks]
-            scored["risk_index"] = [round(r.risk_index, 4) for r in risks]
+            scored["risk_index (0–100)"] = [round(r.risk_index * 100, 2) for r in risks]
 
             total_ms = elapsed * 1000
             summary = st.columns(4)
@@ -326,16 +490,23 @@ with tab_batch:
                 go.Bar(
                     x=list(tier_counts.index),
                     y=list(tier_counts.values),
-                    marker_color=["#2ecc71", "#f1c40f", "#e67e22", "#e74c3c"],
+                    marker_color=[TIER_COLORS[tier] for tier in tier_counts.index],
                     text=[str(int(v)) for v in tier_counts.values],
                     textposition="outside",
                 )
             )
-            tier_figure.update_layout(height=280, title="Fuzzy tier distribution", yaxis=dict(title="URLs"))
+            tier_figure.update_layout(
+                height=280,
+                title=dict(text="Fuzzy tier distribution", font=dict(size=14, color=INK)),
+                paper_bgcolor="rgba(0,0,0,0)",
+                plot_bgcolor="rgba(0,0,0,0)",
+                font=dict(family="Segoe UI, Inter, sans-serif", color=INK),
+                yaxis=dict(title="URLs", gridcolor="rgba(22,34,46,0.08)"),
+            )
             st.plotly_chart(tier_figure, width="stretch")
 
             st.download_button(
-                "⬇️ Download scored CSV",
+                "Download scored CSV",
                 data=scored.to_csv(index=False).encode("utf-8"),
                 file_name="scored_urls.csv",
                 mime="text/csv",
@@ -362,10 +533,19 @@ with tab_bench:
         meta_columns[2].metric("Seed", str(meta.get("seed", 42)))
         meta_columns[3].metric("Features", str(meta.get("n_features", 24)))
         meta_columns[4].metric(
-            "ONNX latency", f"{float(meta.get('onnx_end_to_end_latency_ms_per_url', 0)):.2f} ms/URL"
+            "ONNX scan latency",
+            f"{float(meta.get('onnx_end_to_end_latency_ms_per_url', 0)):.2f} ms/URL",
+            help="Full single-URL scan through ONNX: feature extraction + standardise + inference + fuzzy tier + attribution.",
         )
 
         st.markdown("### Model comparison (15% untouched test split)")
+        st.caption(
+            "Two different timings are reported on purpose. The metric card above is the **full "
+            "ONNX scan** of the deployed app (string features + standardisation + inference + fuzzy "
+            "tier + occlusion attribution). The table column below is the **model forward pass only**, "
+            "measured single-URL in a Python loop, so the ANN / Random Forest / Logistic Regression "
+            "numbers are directly comparable with each other."
+        )
         metric_columns = [
             "model", "accuracy", "precision", "recall", "f1_score",
             "roc_auc", "pr_auc", "false_positive_rate", "threshold", "latency_ms_per_url",
@@ -373,11 +553,17 @@ with tab_bench:
         models_frame = pd.DataFrame(report.get("models", []))
         if not models_frame.empty:
             available = [c for c in metric_columns if c in models_frame.columns]
-            display = models_frame[available].sort_values("f1_score", ascending=False).reset_index(drop=True)
+            display = (
+                models_frame[available]
+                .sort_values("f1_score", ascending=False)
+                .reset_index(drop=True)
+                .rename(columns={"latency_ms_per_url": "latency_ms_per_url (single pass)"})
+            )
             st.dataframe(
                 display.style.format(
-                    {c: "{:.4f}" for c in available if c not in ("model", "threshold", "latency_ms_per_url")}
-                ).format({"threshold": "{:.3f}", "latency_ms_per_url": "{:.4f}"}),
+                    {c: "{:.4f}" for c in available if c not in ("model", "threshold", "latency_ms_per_url")},
+                    na_rep="—",
+                ).format({"threshold": "{:.3f}", "latency_ms_per_url (single pass)": "{:.4f}"}),
                 width="stretch",
                 hide_index=True,
             )
@@ -396,16 +582,31 @@ with tab_bench:
                     "roc_auc", "pr_auc", "false_positive_rate",
                     "delta_f1", "delta_roc_auc",
                 ]
-            ]
+            ].rename(
+                columns={
+                    "dropped_group": "dropped",
+                    "n_features_dropped": "dropped_n",
+                    "n_features_remaining": "kept_n",
+                    "accuracy": "acc",
+                    "precision": "prec",
+                    "recall": "rec",
+                    "f1_score": "f1",
+                    "roc_auc": "roc_auc",
+                    "pr_auc": "pr_auc",
+                    "false_positive_rate": "fpr",
+                    "delta_f1": "dF1",
+                    "delta_roc_auc": "dROC-AUC",
+                }
+            )
             st.dataframe(
                 ablation_frame.style.format(
                     {
-                        "accuracy": "{:.4f}", "precision": "{:.4f}", "recall": "{:.4f}",
-                        "f1_score": "{:.4f}", "roc_auc": "{:.4f}", "pr_auc": "{:.4f}",
-                        "false_positive_rate": "{:.4f}",
-                        "delta_f1": "{:+.4f}", "delta_roc_auc": "{:+.4f}",
+                        "acc": "{:.4f}", "prec": "{:.4f}", "rec": "{:.4f}",
+                        "f1": "{:.4f}", "roc_auc": "{:.4f}", "pr_auc": "{:.4f}",
+                        "fpr": "{:.4f}",
+                        "dF1": "{:+.4f}", "dROC-AUC": "{:+.4f}",
                     }
-                ).background_gradient(subset=["delta_f1", "delta_roc_auc"], cmap="RdYlGn"),
+                ).map(delta_background, subset=["dF1", "dROC-AUC"]),
                 width="stretch",
                 hide_index=True,
             )
@@ -425,8 +626,10 @@ with tab_bench:
             else:
                 st.info(f"`reports/figures/{filename}` not generated yet.")
 
-st.divider()
-st.caption(
-    "MTech Soft Computing mini-project · zero-network static URL features · "
-    "PyTorch → ONNX · Soft Computing fuzzy risk layer"
+st.markdown(
+    f"<div style='border-top:1px solid rgba(22,34,46,0.12);margin-top:26px;padding-top:10px;"
+    f"font-size:0.76rem;letter-spacing:0.04em;color:{MUTED};'>"
+    "ZERO-NETWORK STATIC URL FEATURES &nbsp;&middot;&nbsp; PYTORCH &rarr; ONNX "
+    "&nbsp;&middot;&nbsp; FUZZY RISK LAYER</div>",
+    unsafe_allow_html=True,
 )

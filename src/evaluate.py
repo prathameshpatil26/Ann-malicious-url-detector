@@ -267,7 +267,8 @@ def plot_training_curves(history: dict, path: Path) -> None:
     axes[2].set_xlabel("Epoch"); axes[2].set_ylabel("Learning rate")
 
     fig.suptitle("URLDetectorANN training dynamics", fontsize=13, y=1.03)
-    fig.savefig(path); plt.close(fig)
+    fig.tight_layout()
+    fig.savefig(path, dpi=300, bbox_inches="tight"); plt.close(fig)
 
 
 def plot_roc_pr(model_results: list[dict], prob_cache: dict, y_test: np.ndarray, path: Path) -> None:
@@ -296,7 +297,7 @@ def plot_roc_pr(model_results: list[dict], prob_cache: dict, y_test: np.ndarray,
     axes[1].set_title("Precision-Recall curves - test split"); axes[1].set_xlabel("Recall")
     axes[1].set_ylabel("Precision"); axes[1].legend(loc="lower left", fontsize=8)
 
-    fig.tight_layout(); fig.savefig(path); plt.close(fig)
+    fig.tight_layout(); fig.savefig(path, dpi=300, bbox_inches="tight"); plt.close(fig)
 
 
 def plot_confusion_matrix(ann_result: dict, y_test: np.ndarray, path: Path) -> None:
@@ -315,7 +316,32 @@ def plot_confusion_matrix(ann_result: dict, y_test: np.ndarray, path: Path) -> N
     axes[1].set_title("URLDetectorANN - row-normalised rates")
     axes[1].set_xlabel("Predicted"); axes[1].set_ylabel("Actual")
 
-    fig.tight_layout(); fig.savefig(path); plt.close(fig)
+    fig.tight_layout(); fig.savefig(path, dpi=300, bbox_inches="tight"); plt.close(fig)
+
+
+def _ablation_panel(ax, y: np.ndarray, values: list[float], groups: list[str],
+                    metric: str, baseline: float) -> None:
+    """One horizontal-bar panel with padded limits so labels never touch the axis."""
+    colors = ["#c0392b" if v < 0 else "#27ae60" for v in values]
+    ax.barh(y, values, color=colors, alpha=0.85)
+    ax.set_yticks(y)
+    ax.set_yticklabels([f"-{g}" for g in groups])
+    ax.axvline(0, color="black", lw=1)
+    ax.set_xlabel(rf"$\Delta$ {metric} vs. full 24-feature ANN")
+    ax.set_title(f"Feature-group impact on {metric} (full model = {baseline:.4f})")
+
+    # 28% headroom on the negative side keeps the bar-end text clear of the
+    # y-axis tick labels, and a small positive stub gives the value labels room.
+    low = min(values + [0.0])
+    high = max(values + [0.0])
+    span = max(abs(low), abs(high), 1e-6)
+    left = low * 1.28 if low < 0 else -0.15 * span
+    right = high * 1.28 if high > 0 else 0.45 * span
+    ax.set_xlim(left, right)
+
+    for row, value in zip(y, values):
+        ax.text(value, row, f" {value:+.4f}", va="center",
+                ha="left" if value >= 0 else "right", fontsize=9, clip_on=False)
 
 
 def plot_ablation(ablation: list[dict], baseline_f1: float, baseline_roc: float, path: Path) -> None:
@@ -325,28 +351,11 @@ def plot_ablation(ablation: list[dict], baseline_f1: float, baseline_roc: float,
     d_roc = [r["delta_roc_auc"] for r in order]
     y = np.arange(len(groups))
 
-    fig, axes = plt.subplots(1, 2, figsize=(13, 4.4))
-    f1_colors = ["#c0392b" if v < 0 else "#27ae60" for v in d_f1]
-    axes[0].barh(y, d_f1, color=f1_colors, alpha=0.85)
-    axes[0].set_yticks(y); axes[0].set_yticklabels([f"-{g}" for g in groups])
-    axes[0].axvline(0, color="black", lw=1)
-    axes[0].set_xlabel(r"$\Delta$ F1 vs. full 24-feature ANN")
-    axes[0].set_title(f"Feature-group impact on F1 (full model = {baseline_f1:.4f})")
-    for row, value in zip(y, d_f1):
-        axes[0].text(value, row, f" {value:+.4f}", va="center",
-                     ha="left" if value >= 0 else "right", fontsize=9)
-
-    roc_colors = ["#c0392b" if v < 0 else "#27ae60" for v in d_roc]
-    axes[1].barh(y, d_roc, color=roc_colors, alpha=0.85)
-    axes[1].set_yticks(y); axes[1].set_yticklabels([f"-{g}" for g in groups])
-    axes[1].axvline(0, color="black", lw=1)
-    axes[1].set_xlabel(r"$\Delta$ ROC-AUC vs. full 24-feature ANN")
-    axes[1].set_title(f"Feature-group impact on ROC-AUC (full model = {baseline_roc:.4f})")
-    for row, value in zip(y, d_roc):
-        axes[1].text(value, row, f" {value:+.4f}", va="center",
-                     ha="left" if value >= 0 else "right", fontsize=9)
-
-    fig.tight_layout(); fig.savefig(path); plt.close(fig)
+    fig, axes = plt.subplots(1, 2, figsize=(13.5, 4.8), constrained_layout=True)
+    _ablation_panel(axes[0], y, d_f1, groups, "F1", baseline_f1)
+    _ablation_panel(axes[1], y, d_roc, groups, "ROC-AUC", baseline_roc)
+    fig.savefig(path, dpi=300, bbox_inches="tight")
+    plt.close(fig)
 
 
 # ---------------------------------------------------------------------------

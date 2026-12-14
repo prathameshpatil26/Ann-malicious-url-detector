@@ -1,0 +1,17 @@
+[theme]
+# Pin the palette so the app looks the same on every machine, even when the
+# browser or OS is in dark mode. app.py draws the paper texture on top of this.
+base = "light"
+backgroundColor = "#F6F3EC"
+secondaryBackgroundColor = "#FFFDF8"
+textColor = "#16222E"
+primaryColor = "#2F6B5E"
+
+[client]
+showErrorDetails = true
+
+[browser]
+gatherUsageStats = false
+
+[server]
+headless = true

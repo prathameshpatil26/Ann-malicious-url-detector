@@ -43,7 +43,7 @@
       "sensitive_keyword_count"
     ],
     "python": "3.12.7",
-    "onnx_end_to_end_latency_ms_per_url": 0.4173,
+    "onnx_end_to_end_latency_ms_per_url": 0.3855,
     "latency_budget_ms_per_url": 15.0
   },
   "models": [
@@ -57,7 +57,7 @@
       "pr_auc": 0.980203,
       "false_positive_rate": 0.034319,
       "threshold": 0.695,
-      "latency_ms_per_url": 0.29046,
+      "latency_ms_per_url": 0.385346,
       "confusion_matrix": [
         [
           7738,
@@ -80,7 +80,7 @@
       "pr_auc": 0.978407,
       "false_positive_rate": 0.039062,
       "threshold": 0.625,
-      "latency_ms_per_url": 0.144123,
+      "latency_ms_per_url": 0.264394,
       "confusion_matrix": [
         [
           7700,
@@ -102,7 +102,7 @@
       "pr_auc": 0.887965,
       "false_positive_rate": 0.120305,
       "threshold": 0.315,
-      "latency_ms_per_url": 0.069244,
+      "latency_ms_per_url": 0.075733,
       "confusion_matrix": [
         [
           7049,
@@ -124,7 +124,7 @@
       "pr_auc": 0.98032,
       "false_positive_rate": 0.042431,
       "threshold": 0.41,
-      "latency_ms_per_url": 36.279957,
+      "latency_ms_per_url": 43.333633,
       "confusion_matrix": [
         [
           7673,
@@ -164,7 +164,7 @@
       "delta_f1": -0.063835,
       "delta_roc_auc": -0.023342,
       "best_epoch": 38,
-      "train_seconds": 50.02
+      "train_seconds": 51.95
     },
     {
       "dropped_group": "structural",
@@ -191,7 +191,7 @@
       "delta_f1": -0.032615,
       "delta_roc_auc": -0.01258,
       "best_epoch": 40,
-      "train_seconds": 49.57
+      "train_seconds": 52.0
     },
     {
       "dropped_group": "entropy",
@@ -213,7 +213,7 @@
       "delta_f1": -0.003079,
       "delta_roc_auc": -0.000808,
       "best_epoch": 39,
-      "train_seconds": 53.73
+      "train_seconds": 52.62
     },
     {
       "dropped_group": "obfuscation",
@@ -236,7 +236,7 @@
       "delta_f1": -0.001397,
       "delta_roc_auc": -0.000718,
       "best_epoch": 40,
-      "train_seconds": 49.44
+      "train_seconds": 52.59
     }
   ],
   "figures": [
