@@ -4,7 +4,7 @@
 > **Benign (0)** or **Malicious (1)** from **static lexical features only**, with a **Soft Computing fuzzy risk
 > tier** layer and per-URL feature attribution.
 
-[![CI](https://github.com/prathameshpatil26/URl_checker/actions/workflows/ci.yml/badge.svg)](https://github.com/prathameshpatil26/URl_checker/actions/workflows/ci.yml)
+[![CI](https://github.com/prathameshpatil26/Ann-malicious-url-detector/actions/workflows/ci.yml/badge.svg)](https://github.com/prathameshpatil26/Ann-malicious-url-detector/actions/workflows/ci.yml)
 [![Python 3.11+](https://img.shields.io/badge/python-3.11%20%7C%203.12-blue.svg)](https://www.python.org/downloads/)
 [![ONNX opset 17](https://img.shields.io/badge/ONNX-opset%2017-brightgreen)](https://onnx.ai/)
 [![Model size](https://img.shields.io/badge/model-59.4%20KB-orange)](artifacts/url_ann.onnx)
@@ -28,7 +28,7 @@ string itself**. The answer, on the Kaggle *Malicious URLs Dataset*, is yes:
 
 - **ROC-AUC 0.9872 / F1 0.9210** on an untouched 15% test split
 - **0.39 ms per URL** end-to-end (extract → standardize → ONNX → fuzzy tier), against a 15 ms budget
-- a **59.4 KB** ONNX model — roughly **144× faster** than the Random Forest baseline at comparable accuracy
+- a **59.4 KB** ONNX model — roughly **112× faster** than the Random Forest baseline at comparable accuracy
 
 ### Non-negotiable constraints honoured here
 
@@ -241,7 +241,7 @@ Do not deploy this model as a general-purpose browser filter without addressing 
 ## 7. Repository Layout
 
 ```text
-URl_checker/
+Ann-malicious-url-detector/
 ├── .github/workflows/ci.yml       # pytest on 3.11 + 3.12, torch-free-dep & artifact gates
 ├── .streamlit/config.toml         # light paper-theme & Streamlit server defaults
 ├── data/
@@ -283,8 +283,8 @@ URl_checker/
 ## 8. Local Setup
 
 ```bash
-git clone https://github.com/prathameshpatil26/URl_checker.git
-cd URl_checker
+git clone https://github.com/prathameshpatil26/Ann-malicious-url-detector.git
+cd Ann-malicious-url-detector
 python -m venv .venv && source .venv/Scripts/activate   # Windows Git Bash
 pip install -r requirements-train.txt
 ```
