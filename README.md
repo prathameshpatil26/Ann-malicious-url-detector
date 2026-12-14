@@ -10,7 +10,9 @@
 [![Model size](https://img.shields.io/badge/model-59.4%20KB-orange)](artifacts/url_ann.onnx)
 [![Inference latency](https://img.shields.io/badge/latency-0.39%20ms%2FURL-success)](#4-benchmarks)
 [![Tests](https://img.shields.io/badge/tests-81%20passed-blueviolet)](tests/)
-[![Live demo](https://img.shields.io/badge/%F0%9F%A4%97%20Live%20Demo-Streamlit%20Cloud-red)](#9-streamlit-demo)
+[![Demo](https://img.shields.io/badge/%F0%9F%8E%AC%20Demo-Google%20Drive-red)](https://drive.google.com/file/d/1PvPN4hImO8sxYKScfdYAadUx9JZ-BcnU/view?usp=sharing)
+
+**🎬 Demo:** [Watch walkthrough on Google Drive](https://drive.google.com/file/d/1PvPN4hImO8sxYKScfdYAadUx9JZ-BcnU/view?usp=sharing)
 
 ---
 
@@ -319,6 +321,8 @@ streamlit run app.py
 ---
 
 ## 9. Streamlit Demo
+
+**🎬 Demo:** [Watch walkthrough on Google Drive](https://drive.google.com/file/d/1PvPN4hImO8sxYKScfdYAadUx9JZ-BcnU/view?usp=sharing)
 
 | Tab | Contents |
 |---|---|
