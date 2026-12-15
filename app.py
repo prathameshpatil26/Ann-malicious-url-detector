@@ -145,12 +145,12 @@ def membership_bars(memberships: dict[str, float]) -> go.Figure:
     figure.update_layout(
         height=230,
         margin=dict(l=10, r=35, t=30, b=10),
-        title=dict(text="Fuzzy membership degrees (Ruspini partition, sums to 1)",
+        title=dict(text="Fuzzy tier scores (sum to 1)",
                    font=dict(size=14, color=INK)),
         paper_bgcolor="rgba(0,0,0,0)",
         plot_bgcolor="rgba(0,0,0,0)",
         font=dict(family="Segoe UI, Inter, sans-serif", color=INK),
-        xaxis=dict(range=[0, 1.18], title="membership μ", gridcolor="rgba(22,34,46,0.08)"),
+        xaxis=dict(range=[0, 1.18], title="Membership score", gridcolor="rgba(22,34,46,0.08)"),
         yaxis=dict(autorange="reversed"),
     )
     return figure
@@ -195,7 +195,7 @@ def attribution_chart(attributions: list, title: str, color: str) -> go.Figure:
         plot_bgcolor="rgba(0,0,0,0)",
         font=dict(family="Segoe UI, Inter, sans-serif", color=INK),
         xaxis=dict(
-            title="Δp = p(x) − p(x⁽⁻ⁱ⁾)",
+            title="Impact on malicious score",
             zeroline=True,
             zerolinewidth=2,
             gridcolor="rgba(22,34,46,0.08)",
@@ -317,7 +317,7 @@ with st.sidebar:
         st.markdown(
             f"<span style='display:inline-block;width:9px;height:9px;border-radius:50%;"
             f"background:{TIER_COLORS[tier]};margin-right:8px;'></span>"
-            f"**{tier}** &nbsp; `p ∈ {bounds}`",
+            f"**{tier}** &nbsp; `({bounds})`",
             unsafe_allow_html=True,
         )
     st.divider()
@@ -378,7 +378,7 @@ with tab_scan:
               <span style="font-size:1.5rem; font-weight:700; color:{badge_color};">{verdict}</span>
               &nbsp;&nbsp;<span style="font-size:1.05rem;">
                 {TIER_EMOJI[result.tier]} fuzzy tier <b>{result.tier}</b> ·
-                P(malicious) = <b>{result.probability:.4f}</b> ·
+                malicious score <b>{result.probability:.4f}</b> ·
                 threshold {result.threshold:.3f} ·
                 {result.latency_ms:.2f} ms end-to-end
               </span>
@@ -398,8 +398,8 @@ with tab_scan:
 
         st.subheader("Top-6 feature attributions (single-feature occlusion)")
         st.caption(
-            "Each feature is replaced by the standardized training mean (0.0) and the URL is re-scored "
-            "in one batched ONNX pass. Δp > 0 means the feature pushed the verdict toward Malicious."
+            "Each feature is neutralized to its training average and the URL is re-scored "
+            "in one pass. Positive values push the verdict toward Malicious; negative values push toward Benign."
         )
         malicious_column, benign_column = st.columns(2)
         with malicious_column:
@@ -433,12 +433,12 @@ with tab_batch:
     st.subheader("Batch CSV scanner")
     st.caption(f"Upload a CSV with a `url` column (max {MAX_BATCH_ROWS} rows). Inference is fully vectorised.")
     st.caption(
-        "**How to read the table:** `prediction` uses the validation-tuned decision threshold "
-        f"**{scorer.threshold:.3f}** on P(malicious) and therefore gives the binary verdict. "
-        "`fuzzy_tier` is a separate soft-computing partition of the raw probability "
-        "(Safe < 0.25, Guarded 0.25–0.50, Suspicious 0.50–0.80, Critical ≥ 0.80). A row with "
-        "p ≈ 0.55 is therefore *benign* under the tuned cutoff but *Suspicious* in fuzzy terms — "
-        "that is the intended, information-rich behaviour, not a mismatch."
+        "**How to read the table:** `prediction` uses the tuned decision threshold "
+        f"**{scorer.threshold:.3f}** on the malicious score to produce the binary verdict. "
+        "`fuzzy_tier` groups the raw score into four overlapping risk bands "
+        "(Safe: under 0.25, Guarded: 0.25–0.50, Suspicious: 0.50–0.80, Critical: 0.80 and above). "
+        "A score around 0.55 is therefore *benign* under the binary cutoff but *Suspicious* in fuzzy terms — "
+        "this is intended to highlight borderline cases."
     )
 
     uploaded = st.file_uploader("Choose a CSV file", type=["csv"])
@@ -573,7 +573,7 @@ with tab_bench:
             st.markdown("### Feature-group ablation study")
             st.caption(
                 "URLDetectorANN retrained four times, dropping one feature group per run. "
-                "Δ values are relative to the full 24-feature model."
+                "Change columns show the difference relative to the full 24-feature model."
             )
             ablation_frame = pd.DataFrame(ablation_rows)[
                 [
@@ -594,8 +594,8 @@ with tab_bench:
                     "roc_auc": "roc_auc",
                     "pr_auc": "pr_auc",
                     "false_positive_rate": "fpr",
-                    "delta_f1": "dF1",
-                    "delta_roc_auc": "dROC-AUC",
+                    "delta_f1": "F1 change",
+                    "delta_roc_auc": "ROC-AUC change",
                 }
             )
             st.dataframe(
@@ -604,9 +604,9 @@ with tab_bench:
                         "acc": "{:.4f}", "prec": "{:.4f}", "rec": "{:.4f}",
                         "f1": "{:.4f}", "roc_auc": "{:.4f}", "pr_auc": "{:.4f}",
                         "fpr": "{:.4f}",
-                        "dF1": "{:+.4f}", "dROC-AUC": "{:+.4f}",
+                        "F1 change": "{:+.4f}", "ROC-AUC change": "{:+.4f}",
                     }
-                ).map(delta_background, subset=["dF1", "dROC-AUC"]),
+                ).map(delta_background, subset=["F1 change", "ROC-AUC change"]),
                 width="stretch",
                 hide_index=True,
             )
